@@ -28,7 +28,6 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "knowledge.apps.KnowledgeConfig",
     "calculator.apps.CalculatorConfig",
-    "market.apps.MarketConfig",
     "users.apps.UsersConfig",
 ]
 
