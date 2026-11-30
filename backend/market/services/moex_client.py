@@ -1,5 +1,6 @@
-import httpx
 import asyncio
+
+import httpx
 
 
 async def query_securities(q: str | None, is_trading: bool = True):
