@@ -1,5 +1,7 @@
+import { Calculator } from "@/src/features/calculator";
+
 export default function Page() {
     return (
-        <div>Calculator</div>
+        <Calculator />
     )
 }
