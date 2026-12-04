@@ -1,9 +1,8 @@
 import { Hero, Modules } from "@/src/features/home";
 
-
 export default function Home() {
   return (
-    <div className="px-10">
+    <div className="flex flex-col">
       <Hero />
       <Modules />
     </div>
