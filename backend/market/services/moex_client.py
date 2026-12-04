@@ -1,7 +1,7 @@
 import asyncio
 
 import httpx
-from constants import POPULAR_SECURITIES
+from . import POPULAR_SECURITIES
 
 
 async def query_securities(

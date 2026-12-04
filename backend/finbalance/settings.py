@@ -26,7 +26,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "knowledge.apps.KnowledgeConfig",
     "calculator.apps.CalculatorConfig",
     "users.apps.UsersConfig",
 ]
