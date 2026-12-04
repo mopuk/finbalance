@@ -1,7 +1,7 @@
-import Layout from "@/src/shared/ui/layout/Layout";
 import "./globals.css";
 import { Geist } from "next/font/google";
 import { cn } from "@/lib/utils";
+import { Layout } from "../widgets/layout";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
