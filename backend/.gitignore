@@ -3,5 +3,9 @@ venv/
 .env
 staticfiles/
 __pycache__/
+<<<<<<< HEAD
 *.pyc
 .pytest_cache/
+=======
+*.pyc
+>>>>>>> production
