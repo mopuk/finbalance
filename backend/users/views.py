@@ -1,11 +1,12 @@
 from typing import cast
 
+from adrf.views import APIView
+from asgiref.sync import sync_to_async
 from django.conf import settings
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
-from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
@@ -15,14 +16,15 @@ from .services import authenticate_user, create_user
 
 
 class RegisterView(APIView):
+    authentication_classes = ()
     permission_classes = (AllowAny,)
 
-    def post(self, request: Request) -> Response:
+    async def post(self, request: Request) -> Response:
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         validated_data = cast(dict[str, str], serializer.validated_data)
-        user = create_user(
+        user = await create_user(
             email=validated_data["email"],
             password=validated_data["password"],
         )
@@ -32,21 +34,22 @@ class RegisterView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
 
-        refresh = RefreshToken.for_user(user)
+        refresh = await sync_to_async(RefreshToken.for_user)(user)
         response = Response(UserOutputSerializer(user).data, status=status.HTTP_201_CREATED)
         set_auth_cookies(response, str(refresh.access_token), str(refresh))
         return response
 
 
 class LoginView(APIView):
+    authentication_classes = ()
     permission_classes = (AllowAny,)
 
-    def post(self, request: Request) -> Response:
+    async def post(self, request: Request) -> Response:
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         validated_data = cast(dict[str, str], serializer.validated_data)
-        user = authenticate_user(
+        user = await authenticate_user(
             email=validated_data["email"],
             password=validated_data["password"],
         )
@@ -56,16 +59,17 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        refresh = RefreshToken.for_user(user)
+        refresh = await sync_to_async(RefreshToken.for_user)(user)
         response = Response(UserOutputSerializer(user).data, status=status.HTTP_200_OK)
         set_auth_cookies(response, str(refresh.access_token), str(refresh))
         return response
 
 
 class RefreshView(APIView):
+    authentication_classes = ()
     permission_classes = (AllowAny,)
 
-    def post(self, request: Request) -> Response:
+    async def post(self, request: Request) -> Response:
         cookie_name = settings.SIMPLE_JWT["AUTH_COOKIE_REFRESH"]
         raw_refresh = request.COOKIES.get(cookie_name)
         if not raw_refresh:
@@ -98,12 +102,12 @@ class RefreshView(APIView):
 class LogoutView(APIView):
     permission_classes = (IsAuthenticated,)
 
-    def post(self, request: Request) -> Response:
+    async def post(self, request: Request) -> Response:
         cookie_name = settings.SIMPLE_JWT["AUTH_COOKIE_REFRESH"]
         raw_refresh = request.COOKIES.get(cookie_name)
         if raw_refresh:
             try:
-                RefreshToken(raw_refresh).blacklist()
+                await sync_to_async(RefreshToken(raw_refresh).blacklist)()
             except TokenError:
                 pass
 
