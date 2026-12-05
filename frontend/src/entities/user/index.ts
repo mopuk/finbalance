@@ -1,5 +1,4 @@
 export {
-  DEFAULT_DEMO_USER,
   loginUser,
   logoutUser,
   registerUser,

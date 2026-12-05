@@ -1,3 +1,4 @@
+from asgiref.sync import sync_to_async
 from django.contrib.auth import authenticate
 from django.db import IntegrityError
 
@@ -24,16 +25,13 @@ async def create_user(email: str, password: str):
         return None
     else:
         try:
-            email = User.objects.normalize_email(email)
-            user = User(email=email, password=password)
-            await user.asave()
-            return user
+            return await User.objects.acreate_user(email=email, password=password)
         except IntegrityError:
             return None
     
 async def authenticate_user(email: str, password: str):
     email = User.objects.normalize_email(email)
-    user = authenticate(email=email, password=password)
+    user = await sync_to_async(authenticate)(email=email, password=password)
     if user is not None and isinstance(user, User) and user.is_active:
         return user
     return None

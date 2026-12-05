@@ -6,11 +6,11 @@ from .models import User
 
 class RegisterSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, validator=[validate_password])
+    password = serializers.CharField(write_only=True, validators=[validate_password])
     
 class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField()
-    password = serializers.CharField(write_only=True, validator=[validate_password])
+    password = serializers.CharField(write_only=True, validators=[validate_password])
     
 class UserOutputSerializer(serializers.ModelSerializer):
     class Meta:
