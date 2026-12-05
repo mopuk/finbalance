@@ -8,7 +8,7 @@ import { useAuth } from "@/src/entities/user";
 import Navbar from "./Navbar";
 
 export default function Header() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, error: authError } = useAuth();
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-xs">
@@ -33,16 +33,16 @@ export default function Header() {
           </div>
         </div>
 
-        {isAuthenticated ? (
+        {isAuthenticated && user ? (
           <Link
             href="/profile"
             className="order-2 ml-auto inline-flex items-center gap-3 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 rounded-full sm:order-none sm:ml-0"
-            aria-label={`Личный кабинет пользователя ${user.username}`}
+            aria-label={`Личный кабинет пользователя ${user.email}`}
           >
             <span className="hidden sm:inline font-text text-sm text-slate-600">
               Здравствуй,{" "}
               <span className="font-semibold text-[#16A34A] group-hover:underline">
-                {user.username}
+                {user.email}
               </span>
             </span>
             <span className="w-9 h-9 rounded-full bg-[#0F172A] text-white flex items-center justify-center shrink-0 group-hover:bg-slate-800 transition-colors">
@@ -66,6 +66,11 @@ export default function Header() {
           </div>
         )}
       </div>
+      {authError && (
+        <p role="status" className="border-t border-amber-200 bg-amber-50 px-6 py-2 text-center text-xs text-amber-800">
+          Не удалось проверить сессию: {authError}
+        </p>
+      )}
     </header>
   );
 }

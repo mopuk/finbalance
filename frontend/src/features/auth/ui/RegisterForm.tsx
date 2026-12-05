@@ -8,7 +8,6 @@ import { PasswordField, TextField } from "@/src/shared/ui/FormField";
 import AuthCardShell from "./AuthCardShell";
 
 type RegisterErrors = {
-  username?: string;
   email?: string;
   password?: string;
   confirmPassword?: string;
@@ -18,23 +17,20 @@ type RegisterErrors = {
 
 export default function RegisterForm() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [consent, setConsent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<RegisterErrors>({});
 
   const validate = (): RegisterErrors => {
     const next: RegisterErrors = {};
-    if (username.trim().length < 2) {
-      next.username = "Укажите имя пользователя (минимум 2 символа)";
-    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       next.email = "Введите корректный адрес электронной почты";
     }
-    if (password.length < 6) {
-      next.password = "Пароль должен содержать минимум 6 символов";
+    if (password.length < 8) {
+      next.password = "Пароль должен содержать минимум 8 символов";
     }
     if (confirmPassword !== password || !confirmPassword) {
       next.confirmPassword = "Пароли не совпадают";
@@ -49,7 +45,7 @@ export default function RegisterForm() {
     return next;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -58,8 +54,20 @@ export default function RegisterForm() {
     }
 
     setErrors({});
-    registerUser(username, email);
-    router.push("/profile");
+    setIsSubmitting(true);
+    try {
+      await registerUser(email.trim(), password);
+      router.push("/profile");
+    } catch (error) {
+      setErrors({
+        form:
+          error instanceof Error
+            ? error.message
+            : "Не удалось создать аккаунт. Попробуйте ещё раз.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -80,23 +88,6 @@ export default function RegisterForm() {
             <span>{errors.form}</span>
           </div>
         )}
-
-        <TextField
-          id="register-username"
-          name="username"
-          label="Имя пользователя"
-          value={username}
-          onChange={(val) => {
-            setUsername(val);
-            if (errors.username || errors.form) {
-              setErrors((prev) => ({ ...prev, username: undefined, form: undefined }));
-            }
-          }}
-          placeholder="MopuK"
-          autoComplete="username"
-          error={errors.username}
-          required
-        />
 
         <TextField
           id="register-email"
@@ -186,9 +177,10 @@ export default function RegisterForm() {
 
         <button
           type="submit"
-          className="mt-1 w-full rounded-lg bg-[#0F172A] hover:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
+          disabled={isSubmitting}
+          className="mt-1 w-full rounded-lg bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
-          Зарегистрироваться
+          {isSubmitting ? "Создаём аккаунт..." : "Зарегистрироваться"}
         </button>
       </form>
     </AuthCardShell>

@@ -1,11 +1,12 @@
 export type UserProfile = {
-  username: string;
+  id: number;
   email: string;
-  role: string;
-  registeredAt: string;
+  dateJoined: string;
 };
 
 export type AuthState = {
   isAuthenticated: boolean;
-  user: UserProfile;
+  isLoading: boolean;
+  user: UserProfile | null;
+  error: string | null;
 };

@@ -1,132 +1,219 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { AuthState, UserProfile } from "./types";
 
-const AUTH_STORAGE_KEY = "finbalance_auth_state_v1";
 const AUTH_EVENT_NAME = "finbalance:auth-change";
+const AUTH_API_PATH = process.env.NEXT_PUBLIC_AUTH_API_PATH + "/auth";
 
-export const DEFAULT_DEMO_USER: UserProfile = {
-  username: "MopuK",
-  email: "mopuk@finbalance.ru",
-  role: "Пользователь",
-  registeredAt: "14.09.2025",
-};
-
-const DEFAULT_GUEST_STATE: AuthState = {
+const INITIAL_AUTH_STATE: AuthState = {
   isAuthenticated: false,
-  user: DEFAULT_DEMO_USER,
+  isLoading: true,
+  user: null,
+  error: null,
 };
 
-let cachedRaw: string | null = null;
-let cachedSnapshot: AuthState = DEFAULT_GUEST_STATE;
+let cachedSnapshot = INITIAL_AUTH_STATE;
+let initializationStarted = false;
 
-function readAuthSnapshot(): AuthState {
-  if (typeof window === "undefined") {
-    return DEFAULT_GUEST_STATE;
-  }
-
-  try {
-    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (raw === cachedRaw) {
-      return cachedSnapshot;
-    }
-    cachedRaw = raw;
-    if (!raw) {
-      cachedSnapshot = DEFAULT_GUEST_STATE;
-      return cachedSnapshot;
-    }
-    const parsed = JSON.parse(raw) as Partial<AuthState>;
-    cachedSnapshot = {
-      isAuthenticated: Boolean(parsed.isAuthenticated),
-      user: parsed.user
-        ? {
-            username: parsed.user.username || DEFAULT_DEMO_USER.username,
-            email: parsed.user.email || DEFAULT_DEMO_USER.email,
-            role: parsed.user.role || DEFAULT_DEMO_USER.role,
-            registeredAt:
-              parsed.user.registeredAt || DEFAULT_DEMO_USER.registeredAt,
-          }
-        : DEFAULT_DEMO_USER,
-    };
-    return cachedSnapshot;
-  } catch {
-    return DEFAULT_GUEST_STATE;
+export class AuthApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+    this.name = "AuthApiError";
   }
 }
 
-function writeAuthState(nextState: AuthState): void {
-  if (typeof window === "undefined") return;
-  const serialized = JSON.stringify(nextState);
-  cachedRaw = serialized;
-  cachedSnapshot = nextState;
-  try {
-    window.localStorage.setItem(AUTH_STORAGE_KEY, serialized);
-  } catch {
-    // Ignore storage quota errors
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function getErrorMessage(data: unknown, fallback: string): string {
+  if (!isRecord(data)) return fallback;
+  if (typeof data.detail === "string") return data.detail;
+
+  for (const value of Object.values(data)) {
+    if (typeof value === "string") return value;
+    if (Array.isArray(value) && typeof value[0] === "string") {
+      return value[0];
+    }
   }
-  window.dispatchEvent(new Event(AUTH_EVENT_NAME));
+  return fallback;
+}
+
+async function readResponse(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+async function ensureSuccess(response: Response): Promise<unknown> {
+  const data = await readResponse(response);
+  if (!response.ok) {
+    throw new AuthApiError(
+      getErrorMessage(data, "Не удалось выполнить запрос."),
+      response.status
+    );
+  }
+  return data;
+}
+
+function parseUser(data: unknown): UserProfile {
+  if (
+    !isRecord(data) ||
+    typeof data.id !== "number" ||
+    typeof data.email !== "string" ||
+    typeof data.date_joined !== "string"
+  ) {
+    throw new Error("Сервер вернул некорректные данные пользователя.");
+  }
+
+  return {
+    id: data.id,
+    email: data.email,
+    dateJoined: data.date_joined,
+  };
+}
+
+function updateAuthState(nextState: AuthState): void {
+  cachedSnapshot = nextState;
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(AUTH_EVENT_NAME));
+  }
 }
 
 function subscribeAuth(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
-  const handler = () => callback();
-  window.addEventListener("storage", handler);
-  window.addEventListener(AUTH_EVENT_NAME, handler);
-  return () => {
-    window.removeEventListener("storage", handler);
-    window.removeEventListener(AUTH_EVENT_NAME, handler);
-  };
+  window.addEventListener(AUTH_EVENT_NAME, callback);
+  return () => window.removeEventListener(AUTH_EVENT_NAME, callback);
+}
+
+async function refreshSession(): Promise<void> {
+  const response = await fetch(`${AUTH_API_PATH}/refresh/`, {
+    method: "POST",
+    credentials: "include",
+  });
+  await ensureSuccess(response);
+}
+
+async function requestCurrentUser(): Promise<UserProfile> {
+  const request = () =>
+    fetch(`${AUTH_API_PATH}/me/`, { credentials: "include" });
+  let response = await request();
+
+  if (response.status === 401) {
+    await refreshSession();
+    response = await request();
+  }
+
+  return parseUser(await ensureSuccess(response));
+}
+
+function beginSessionRequest(): void {
+  updateAuthState({ ...cachedSnapshot, error: null });
+}
+
+function finishSessionRequest(user: UserProfile): void {
+  updateAuthState({
+    isAuthenticated: true,
+    isLoading: false,
+    user,
+    error: null,
+  });
+}
+
+export async function loginUser(email: string, password: string): Promise<void> {
+  beginSessionRequest();
+  const response = await fetch(`${AUTH_API_PATH}/login/`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  finishSessionRequest(parseUser(await ensureSuccess(response)));
+}
+
+export async function registerUser(
+  email: string,
+  password: string
+): Promise<void> {
+  beginSessionRequest();
+  const response = await fetch(`${AUTH_API_PATH}/register/`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  finishSessionRequest(parseUser(await ensureSuccess(response)));
+}
+
+export async function logoutUser(): Promise<void> {
+  try {
+    let response = await fetch(`${AUTH_API_PATH}/logout/`, {
+      method: "POST",
+      credentials: "include",
+    });
+    if (response.status === 401) {
+      await refreshSession();
+      response = await fetch(`${AUTH_API_PATH}/logout/`, {
+        method: "POST",
+        credentials: "include",
+      });
+    }
+    await ensureSuccess(response);
+  } finally {
+    updateAuthState({
+      isAuthenticated: false,
+      isLoading: false,
+      user: null,
+      error: null,
+    });
+  }
+}
+
+async function initializeAuth(): Promise<void> {
+  if (initializationStarted) return;
+  initializationStarted = true;
+
+  try {
+    finishSessionRequest(await requestCurrentUser());
+  } catch (error) {
+    if (error instanceof AuthApiError && error.status === 401) {
+      updateAuthState({
+        isAuthenticated: false,
+        isLoading: false,
+        user: null,
+        error: null,
+      });
+      return;
+    }
+
+    updateAuthState({
+      isAuthenticated: false,
+      isLoading: false,
+      user: null,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Не удалось проверить авторизацию.",
+    });
+  }
 }
 
 export function useAuth(): AuthState {
-  return useSyncExternalStore(
+  const state = useSyncExternalStore(
     subscribeAuth,
-    readAuthSnapshot,
-    () => DEFAULT_GUEST_STATE
+    () => cachedSnapshot,
+    () => INITIAL_AUTH_STATE
   );
-}
 
-export function loginUser(identifier: string): AuthState {
-  const trimmed = identifier.trim();
-  const isEmail = trimmed.includes("@");
-  const username = isEmail
-    ? trimmed.split("@")[0] || DEFAULT_DEMO_USER.username
-    : trimmed || DEFAULT_DEMO_USER.username;
-  const email = isEmail ? trimmed : DEFAULT_DEMO_USER.email;
+  useEffect(() => {
+    void initializeAuth();
+  }, []);
 
-  const current = readAuthSnapshot();
-  const next: AuthState = {
-    isAuthenticated: true,
-    user: {
-      ...current.user,
-      username,
-      email,
-    },
-  };
-  writeAuthState(next);
-  return next;
-}
-
-export function registerUser(username: string, email: string): AuthState {
-  const today = new Date().toLocaleDateString("ru-RU");
-  const next: AuthState = {
-    isAuthenticated: true,
-    user: {
-      username: username.trim() || DEFAULT_DEMO_USER.username,
-      email: email.trim() || DEFAULT_DEMO_USER.email,
-      role: "Пользователь",
-      registeredAt: today,
-    },
-  };
-  writeAuthState(next);
-  return next;
-}
-
-export function logoutUser(): void {
-  const current = readAuthSnapshot();
-  writeAuthState({
-    isAuthenticated: false,
-    user: current.user,
-  });
+  return state;
 }

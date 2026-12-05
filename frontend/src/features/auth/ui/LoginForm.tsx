@@ -8,35 +8,35 @@ import { PasswordField, TextField } from "@/src/shared/ui/FormField";
 import AuthCardShell from "./AuthCardShell";
 
 type LoginErrors = {
-  identifier?: string;
+  email?: string;
   password?: string;
   form?: string;
 };
 
 export default function LoginForm() {
   const router = useRouter();
-  const [identifier, setIdentifier] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [rememberMe, setRememberMe] = useState(true);
   const [showForgotHint, setShowForgotHint] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<LoginErrors>({});
 
   const validate = (): LoginErrors => {
     const next: LoginErrors = {};
-    if (!identifier.trim()) {
-      next.identifier = "Введите email или логин";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      next.email = "Введите корректный адрес электронной почты";
     }
-    if (password.length < 6) {
-      next.password = "Пароль должен содержать минимум 6 символов";
+    if (password.length < 8) {
+      next.password = "Пароль должен содержать минимум 8 символов";
     }
     if (Object.keys(next).length > 0) {
       next.form =
-        "Не удалось выполнить вход. Проверьте корректность логина и пароля.";
+        "Проверьте корректность адреса электронной почты и пароля.";
     }
     return next;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const validationErrors = validate();
     if (Object.keys(validationErrors).length > 0) {
@@ -45,16 +45,20 @@ export default function LoginForm() {
     }
 
     setErrors({});
-    loginUser(identifier);
-    router.push("/profile");
-  };
-
-  const handleDemoErrorPreview = () => {
-    setErrors({
-      identifier: "Пользователь с такими данными не найден",
-      password: "Проверьте раскладку клавиатуры и Caps Lock",
-      form: "Неверный логин или пароль. Повторите попытку или создайте новый аккаунт.",
-    });
+    setIsSubmitting(true);
+    try {
+      await loginUser(email.trim(), password);
+      router.push("/profile");
+    } catch (error) {
+      setErrors({
+        form:
+          error instanceof Error
+            ? error.message
+            : "Не удалось выполнить вход. Попробуйте ещё раз.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -77,17 +81,18 @@ export default function LoginForm() {
         )}
 
         <TextField
-          id="login-identifier"
-          name="identifier"
-          label="Email или логин"
-          value={identifier}
+          id="login-email"
+          name="email"
+          type="email"
+          label="Email"
+          value={email}
           onChange={(val) => {
-            setIdentifier(val);
-            if (errors.identifier || errors.form) setErrors({});
+            setEmail(val);
+            if (errors.email || errors.form) setErrors({});
           }}
-          placeholder="MopuK или name@example.com"
-          autoComplete="username"
-          error={errors.identifier}
+          placeholder="name@example.com"
+          autoComplete="email"
+          error={errors.email}
           required
         />
 
@@ -105,21 +110,7 @@ export default function LoginForm() {
           required
         />
 
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <label
-            htmlFor="remember-me"
-            className="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none"
-          >
-            <input
-              id="remember-me"
-              type="checkbox"
-              checked={rememberMe}
-              onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 rounded border-[#E2E8F0] accent-[#0F172A] cursor-pointer"
-            />
-            <span>Запомнить меня</span>
-          </label>
-
+        <div className="flex justify-end pt-0.5">
           <button
             type="button"
             onClick={() => setShowForgotHint((prev) => !prev)}
@@ -131,32 +122,17 @@ export default function LoginForm() {
 
         {showForgotHint && (
           <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-[11px] text-slate-600 leading-relaxed">
-            Восстановление пароля доступно через администратора учебного
-            проекта. Сменить пароль после входа можно в{" "}
-            <span className="font-semibold text-[#0F172A]">
-              Личном кабинете
-            </span>
-            .
+            Восстановление пароля доступно через администратора проекта.
           </div>
         )}
 
         <button
           type="submit"
-          className="mt-1 w-full rounded-lg bg-[#0F172A] hover:bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer"
+          disabled={isSubmitting}
+          className="mt-1 w-full rounded-lg bg-[#0F172A] hover:bg-slate-800 disabled:opacity-60 px-4 py-2.5 text-sm font-semibold text-white transition-colors cursor-pointer disabled:cursor-not-allowed"
         >
-          Войти
+          {isSubmitting ? "Входим..." : "Войти"}
         </button>
-
-        <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
-          <span>Демо-вход: любой логин и пароль от 6 символов</span>
-          <button
-            type="button"
-            onClick={handleDemoErrorPreview}
-            className="underline hover:text-slate-600 transition-colors cursor-pointer"
-          >
-            Пример ошибки
-          </button>
-        </div>
       </form>
     </AuthCardShell>
   );
