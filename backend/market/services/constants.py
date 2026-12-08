@@ -81,11 +81,3 @@ POPULAR_SECURITIES = {
         },
     ],
 }
-
-WATCHLIST = [
-    {"secid": "IMOEX", "market": "index", "board": "SNDX"},
-    {"secid": "SBER", "market": "shares", "board": "TQBR"},
-    {"secid": "LKOH", "market": "shares", "board": "TQBR"},
-    {"secid": "YDEX", "market": "shares", "board": "TQBR"},
-    {"secid": "GAZP", "market": "shares", "board": "TQBR"},
-]
