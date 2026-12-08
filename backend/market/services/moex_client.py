@@ -103,8 +103,16 @@ GROUP_TO_MARKET: dict[str, str] = {
 
 
 async def get_share_candles(
-    client: httpx.AsyncClient, item: dict, date_from: str, interval: int
+    client: httpx.AsyncClient,
+    item: dict,
+    date_from: str,
+    interval: int,
+    till: str | None = None,
 ) -> tuple[str, list[dict]]:
+
+    if not till:
+        till = date.today().isoformat()
+
     market = GROUP_TO_MARKET.get(item["group"])
     if not market:
         raise ValueError(f"Unsupported security group: {item['group']}")
@@ -113,19 +121,29 @@ async def get_share_candles(
     secid = item["secid"]
 
     url = f"https://iss.moex.com/iss/engines/stock/markets/{market}/boards/{board}/securities/{secid}/candles.json"
+    rows = []
+    start = 0
+    while True:
+        response = await client.get(
+            url,
+            params={
+                "iss.meta": "off",
+                "from": date_from,
+                "interval": interval,
+                "candles.columns": "begin,close",
+                "start": start,
+                "till": till,
+            },
+        )
+        response.raise_for_status()
+        part_rows = response.json().get("candles", {}).get("data", [])
+        if not part_rows:
+            rows.extend(part_rows)
+            break
+        else:
+            start += len(part_rows)
+            rows.extend(part_rows)
 
-    response = await client.get(
-        url,
-        params={
-            "iss.meta": "off",
-            "from": date_from,
-            "interval": interval,
-            "candles.columns": "begin,close",
-        },
-    )
-    response.raise_for_status()
-
-    rows = response.json().get("candles", {}).get("data", [])
     points = [{"date": row[0].split(" ")[0], "close": row[1]} for row in rows]
     return item["secid"], points
 
@@ -141,8 +159,8 @@ async def get_marketdata() -> dict[
                     client,
                     item,
                     (date.today() - timedelta(days=14)).isoformat(),
-                    interval=24,
-                )  # Get share candles for each day starting 14 days ago
+                    24,
+                )
                 for item in POPULAR_SECURITIES["stock_shares"]
             ]
         )
@@ -153,3 +171,26 @@ async def get_marketdata() -> dict[
         print(shares_dict)
 
         return {"market_values": market_values, "shares": shares_dict}
+
+
+async def test():
+    async with httpx.AsyncClient(verify=False) as client:
+        item = {
+            "secid": "SBER",
+            "shortname": "Сбербанк",
+            "name": "Сбербанк России ПАО ао",
+            "group": "stock_shares",
+            "primary_boardid": "TQBR",
+        }
+        print(
+            await get_share_candles(
+                client,
+                item,
+                (date.today() - timedelta(days=365 * 3)).isoformat(),
+                24,
+            )
+        )
+
+
+if __name__ == "__main__":
+    asyncio.run(test())
