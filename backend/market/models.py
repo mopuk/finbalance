@@ -2,20 +2,21 @@ from django.contrib.auth.models import User
 from django.db import models
 
 
+class SecurityGroup(models.TextChoices):
+    SHARE = "SHARES", "Акции"
+    BOND = "BONDS", "Облигации"
+
+
 class Transaction(models.Model):
     class OperationType(models.TextChoices):
         BUY = "BUY", "Покупка"
         SELL = "SELL", "Продажа"
 
-    class SecurityType(models.TextChoices):
-        SHARE = "SHARES", "Акции"
-        BOND = "BONDS", "Облигации"
-
     operation_type = models.CharField(
         choices=OperationType.choices, default=OperationType.BUY, max_length=10
     )
     security_type = models.CharField(
-        choices=SecurityType.choices, default=SecurityType.SHARE, max_length=10
+        choices=SecurityGroup.choices, default=SecurityGroup.SHARE, max_length=10
     )
 
     date = models.DateField()
@@ -29,10 +30,14 @@ class Transaction(models.Model):
     quantity = models.PositiveIntegerField()
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="transaction")
+    user_id: int
+
+    created_at = models.DateField(auto_now_add=True)
+    updated_at = models.DateField(auto_now=True)
 
     class Meta:
-        ordering = ["-date", "-created_at"]
-        indexes = [models.Index(fields=["user", "secid"])]
+        ordering = ("-date", "-created_at")
+        indexes = (models.Index(fields=["user", "secid"]),)
 
     @property
     def full_price(self):
@@ -40,3 +45,26 @@ class Transaction(models.Model):
 
     def __str__(self):
         return f"{self.user_id} | {self.operation_type} {self.secid} x {self.quantity}"
+
+
+class SecurityCandle(models.Model):
+    secid = models.CharField(max_length=100)
+    date = models.DateField()
+    close = models.DecimalField(max_digits=14, decimal_places=4)
+    primaryboard = models.CharField(max_length=16)  # For example: TQBR, TQOB, TQCB
+    security_group = models.CharField(
+        choices=SecurityGroup.choices, default=SecurityGroup.SHARE, max_length=10
+    )
+
+    created_at = models.DateField(auto_now_add=True)
+    updated_at = models.DateField(auto_now=True)
+
+    class Meta:
+        constraints = (
+            models.UniqueConstraint(
+                fields=["secid", "date"], name="unique_security_candle"
+            ),
+        )
+
+        ordering = ("date",)
+        indexes = (models.Index(fields=["secid", "date"]),)
