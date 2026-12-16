@@ -75,6 +75,13 @@ WSGI_APPLICATION = "finbalance.wsgi.application"
 # Connect to Supabase
 DATABASES = {"default": dj_database_url.parse(os.environ["DATABASE_URI"])}
 
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "unique-snowflake",
+    }
+}
+
 DISABLE_SERVER_SIDE_CURSORS = True
 
 
@@ -137,12 +144,8 @@ MAILERS = {
 AUTH_USER_MODEL = "users.User"
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": (
-        "users.authentication.CookieJWTAuthentication",
-    ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated",
-    ),
+    "DEFAULT_AUTHENTICATION_CLASSES": ("users.authentication.CookieJWTAuthentication",),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
 }
 
 SIMPLE_JWT = {
@@ -152,7 +155,7 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,
     "AUTH_COOKIE_ACCESS": "access_token",
     "AUTH_COOKIE_REFRESH": "refresh_token",
-    "AUTH_COOKIE_SECURE": False,       # False only in local HTTP development
+    "AUTH_COOKIE_SECURE": False,  # False only in local HTTP development
     "AUTH_COOKIE_HTTP_ONLY": True,
-    "AUTH_COOKIE_SAMESITE": "Lax",    # "None" if frontend/backend are on different domains
+    "AUTH_COOKIE_SAMESITE": "Lax",  # "None" if frontend/backend are on different domains
 }
