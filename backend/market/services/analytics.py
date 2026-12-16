@@ -1,9 +1,10 @@
 import math
 import random
 import statistics
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from typing import TypedDict
+from typing import Any, TypedDict
 
 TRADING_DAYS_PER_YEAR = 252
 
@@ -171,4 +172,272 @@ def simulate_portfolio_forecast(
         "optimistic_amount": last["optimistic_amount"],
         "real_base_amount": last["real_base_amount"],
         "by_years": by_years,
+    }
+
+
+class TransactionInput(TypedDict):
+    id: int
+    operation_type: str
+    security_type: str
+    date: date
+    secid: str
+    shortname: str
+    primaryboard: str
+    price: Decimal
+    quantity: int
+
+
+class PortfolioPosition(TypedDict):
+    secid: str
+    shortname: str
+    security_type: str
+    primaryboard: str
+    quantity: int
+    avg_buy_price: Decimal
+    current_price: Decimal
+    cost_basis: Decimal
+    market_value: Decimal
+    unrealized_pnl: Decimal
+    unrealized_pnl_percent: Decimal
+    weight_percent: Decimal
+
+
+class PortfolioSummaryResponse(TypedDict):
+    total_market_value: Decimal
+    total_cost_basis: Decimal
+    total_unrealized_pnl: Decimal
+    total_unrealized_pnl_percent: Decimal
+    positions: list[PortfolioPosition]
+
+
+class PortfolioAnalyticsResponse(TypedDict):
+    portfolio: PortfolioSummaryResponse
+    metrics: AssetMetricsResponse
+    forecast: PredictiveForecastResponse
+
+
+def aggregate_portfolio_positions(
+    transactions: Sequence[Mapping[str, Any]],
+    current_prices: Mapping[str, Decimal],
+) -> PortfolioSummaryResponse:
+    ordered_tx = sorted(
+        transactions,
+        key=lambda tx: (tx["date"], tx.get("id", 0)),
+    )
+
+    state: dict[str, dict[str, Any]] = {}
+    for tx in ordered_tx:
+        secid = tx["secid"]
+        qty = int(tx["quantity"])
+        price = Decimal(str(tx["price"]))
+        op = tx["operation_type"]
+
+        if secid not in state:
+            state[secid] = {
+                "secid": secid,
+                "shortname": tx["shortname"],
+                "security_type": tx["security_type"],
+                "primaryboard": tx["primaryboard"],
+                "quantity": 0,
+                "cost_basis": Decimal("0.00"),
+                "avg_buy_price": Decimal("0.00"),
+            }
+
+        pos = state[secid]
+        if op == "BUY":
+            pos["quantity"] += qty
+            pos["cost_basis"] += price * Decimal(qty)
+            pos["avg_buy_price"] = pos["cost_basis"] / Decimal(pos["quantity"])
+        elif op == "SELL":
+            if qty > pos["quantity"]:
+                raise ValueError(
+                    f"Cannot sell {qty} units of {secid}: only {pos['quantity']} held"
+                )
+            pos["quantity"] -= qty
+            pos["cost_basis"] = pos["avg_buy_price"] * Decimal(pos["quantity"])
+            if pos["quantity"] == 0:
+                pos["avg_buy_price"] = Decimal("0.00")
+        else:
+            raise ValueError(f"Unsupported operation_type: {op}")
+
+    active_positions = [p for p in state.values() if p["quantity"] > 0]
+    total_market_value = Decimal("0.00")
+    total_cost_basis = Decimal("0.00")
+
+    enriched: list[dict[str, Any]] = []
+    for pos in active_positions:
+        secid = pos["secid"]
+        qty_dec = Decimal(pos["quantity"])
+        current_price = current_prices.get(secid, pos["avg_buy_price"])
+        market_value = current_price * qty_dec
+        cost_basis = pos["cost_basis"]
+        pnl = market_value - cost_basis
+        pnl_pct = (
+            (pnl / cost_basis) * Decimal("100.00")
+            if cost_basis > Decimal("0.00")
+            else Decimal("0.00")
+        )
+
+        total_market_value += market_value
+        total_cost_basis += cost_basis
+        enriched.append(
+            {
+                **pos,
+                "current_price": current_price,
+                "market_value": market_value,
+                "unrealized_pnl": pnl,
+                "unrealized_pnl_percent": pnl_pct,
+            }
+        )
+
+    positions_out: list[PortfolioPosition] = []
+    for pos in enriched:
+        weight_pct = (
+            (pos["market_value"] / total_market_value) * Decimal("100.00")
+            if total_market_value > Decimal("0.00")
+            else Decimal("0.00")
+        )
+        positions_out.append(
+            {
+                "secid": pos["secid"],
+                "shortname": pos["shortname"],
+                "security_type": pos["security_type"],
+                "primaryboard": pos["primaryboard"],
+                "quantity": pos["quantity"],
+                "avg_buy_price": _round_money(pos["avg_buy_price"]),
+                "current_price": _round_money(pos["current_price"]),
+                "cost_basis": _round_money(pos["cost_basis"]),
+                "market_value": _round_money(pos["market_value"]),
+                "unrealized_pnl": _round_money(pos["unrealized_pnl"]),
+                "unrealized_pnl_percent": _round_money(pos["unrealized_pnl_percent"]),
+                "weight_percent": _round_money(weight_pct),
+            }
+        )
+
+    positions_out.sort(key=lambda item: item["market_value"], reverse=True)
+
+    total_pnl = total_market_value - total_cost_basis
+    total_pnl_pct = (
+        (total_pnl / total_cost_basis) * Decimal("100.00")
+        if total_cost_basis > Decimal("0.00")
+        else Decimal("0.00")
+    )
+
+    return {
+        "total_market_value": _round_money(total_market_value),
+        "total_cost_basis": _round_money(total_cost_basis),
+        "total_unrealized_pnl": _round_money(total_pnl),
+        "total_unrealized_pnl_percent": _round_money(total_pnl_pct),
+        "positions": positions_out,
+    }
+
+
+def build_portfolio_synthetic_candles(
+    positions: Sequence[PortfolioPosition],
+    candles_by_secid: Mapping[str, Sequence[dict]],
+    min_observations: int = 30,
+) -> list[dict]:
+    returns_by_secid: dict[str, dict[str, float]] = {}
+    weights_by_secid: dict[str, float] = {}
+
+    for pos in positions:
+        secid = pos["secid"]
+        raw_candles = candles_by_secid.get(secid, [])
+        valid_points = [
+            (str(pt["date"]), float(pt["close"]))
+            for pt in raw_candles
+            if pt.get("close") is not None and float(pt["close"]) > 0.0
+        ]
+        if len(valid_points) < min_observations:
+            continue
+
+        daily_returns: dict[str, float] = {}
+        for idx in range(1, len(valid_points)):
+            dt_str, close_now = valid_points[idx]
+            _, close_prev = valid_points[idx - 1]
+            daily_returns[dt_str] = (close_now - close_prev) / close_prev
+
+        returns_by_secid[secid] = daily_returns
+        weights_by_secid[secid] = float(pos["market_value"])
+
+    if not returns_by_secid:
+        raise ValueError("No portfolio assets have sufficient historical candles")
+
+    eligible = sorted(
+        returns_by_secid.keys(),
+        key=lambda s: len(returns_by_secid[s]),
+        reverse=True,
+    )
+    common_dates = set(returns_by_secid[eligible[0]].keys())
+    selected_secids = [eligible[0]]
+
+    for secid in eligible[1:]:
+        candidate_dates = common_dates & set(returns_by_secid[secid].keys())
+        if len(candidate_dates) >= min_observations:
+            common_dates = candidate_dates
+            selected_secids.append(secid)
+
+    sorted_dates = sorted(common_dates)
+    if len(sorted_dates) < min_observations:
+        raise ValueError("Insufficient overlapping trading dates across portfolio")
+
+    total_weight = sum(weights_by_secid[s] for s in selected_secids)
+    if total_weight <= 0.0:
+        raise ValueError("Total portfolio weight must be positive")
+
+    norm_weights = {s: weights_by_secid[s] / total_weight for s in selected_secids}
+
+    synthetic_value = 100.0
+    synthetic_candles: list[dict] = [{"date": "start", "close": synthetic_value}]
+    for dt_str in sorted_dates:
+        port_ret = sum(
+            norm_weights[s] * returns_by_secid[s][dt_str] for s in selected_secids
+        )
+        synthetic_value *= 1.0 + port_ret
+        synthetic_candles.append({"date": dt_str, "close": synthetic_value})
+
+    return synthetic_candles
+
+
+def calculate_portfolio_forecast(
+    transactions: Sequence[Mapping[str, Any]],
+    current_prices: Mapping[str, Decimal],
+    candles_by_secid: Mapping[str, Sequence[dict]],
+    monthly_contribution: Decimal = Decimal("0.00"),
+    annual_inflation_percent: Decimal = Decimal("7.5"),
+    years: int = 10,
+    risk_free_rate_percent: Decimal = Decimal("15.0"),
+    target_secid: str | None = None,
+) -> PortfolioAnalyticsResponse:
+    portfolio = aggregate_portfolio_positions(transactions, current_prices)
+    positions = portfolio["positions"]
+    if not positions:
+        raise ValueError("Portfolio has no active positions")
+
+    if target_secid is not None:
+        selected = [p for p in positions if p["secid"] == target_secid]
+        if not selected:
+            raise ValueError(f"Asset {target_secid} is not in active portfolio")
+        candles = candles_by_secid.get(target_secid, [])
+        principal = selected[0]["market_value"]
+    else:
+        candles = build_portfolio_synthetic_candles(positions, candles_by_secid)
+        principal = portfolio["total_market_value"]
+
+    metrics = calculate_asset_metrics(
+        candles, risk_free_rate_percent=risk_free_rate_percent
+    )
+    forecast = simulate_portfolio_forecast(
+        principal=principal,
+        monthly_contribution=monthly_contribution,
+        expected_annual_return_percent=metrics["cagr_percent"],
+        annual_volatility_percent=metrics["annualized_volatility_percent"],
+        annual_inflation_percent=annual_inflation_percent,
+        years=years,
+    )
+
+    return {
+        "portfolio": portfolio,
+        "metrics": metrics,
+        "forecast": forecast,
     }
