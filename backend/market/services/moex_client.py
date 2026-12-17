@@ -1,7 +1,10 @@
 import asyncio
+import ssl
 from datetime import date, timedelta
 
+import certifi
 import httpx
+from django.conf import settings
 
 from ..models import SecurityGroup
 from ..types import Candle, MarketData, MarketValues, Security
@@ -16,6 +19,12 @@ SECURITY_GROUP_TO_MARKET: dict[SecurityGroup, str] = {
     SecurityGroup.SHARE: "shares",
     SecurityGroup.BOND: "bonds",
 }
+
+
+def get_moex_ssl_context() -> ssl.SSLContext:
+    context = ssl.create_default_context(cafile=certifi.where())
+    context.load_verify_locations(cafile=str(settings.CERT_PATH))
+    return context
 
 
 async def query_securities(
@@ -63,7 +72,7 @@ async def get_securities(
     if not q or not q.strip():
         return POPULAR_SECURITIES
 
-    async with httpx.AsyncClient(verify=False) as client:
+    async with httpx.AsyncClient(verify=get_moex_ssl_context()) as client:
         if security_group is None:
             response = await asyncio.gather(
                 query_securities(client, q, SecurityGroup.SHARE, is_trading=is_trading),
@@ -165,7 +174,9 @@ async def get_share_candles(
 
 
 async def get_marketdata() -> MarketData:
-    async with httpx.AsyncClient(verify=False, timeout=10) as client:
+    async with httpx.AsyncClient(
+        verify=get_moex_ssl_context(), timeout=10
+    ) as client:
         market_values = await get_market_index_values(client)
         shares = await asyncio.gather(
             *[

@@ -9,6 +9,7 @@ from django.core.cache import cache
 from ..models import SecurityCandle
 from ..types import Candle, MarketData, SecurityGroup
 from . import POPULAR_SECURITIES, get_marketdata, get_share_candles
+from .moex_client import get_moex_ssl_context
 
 
 async def get_or_sync_market_data() -> MarketData:
@@ -122,7 +123,9 @@ async def get_portfolio_market_data(
         secid = str(transaction["secid"])
         securities.setdefault(secid, transaction)
 
-    async with httpx.AsyncClient(timeout=10) as client:
+    async with httpx.AsyncClient(
+        verify=get_moex_ssl_context(), timeout=10
+    ) as client:
         results = await asyncio.gather(
             *(
                 get_or_sync_candles(

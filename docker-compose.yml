@@ -17,6 +17,9 @@ services:
     build: ./backend
     container_name: backend
     restart: always
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
     env_file:
       - ./backend/.env
     ports:
@@ -31,6 +34,9 @@ services:
     build: ./frontend
     container_name: frontend
     restart: always
+    environment:
+      NEXT_PUBLIC_API_PATH: "/api"
+      BACKEND_API_URL: "http://backend:8000"
     env_file:
       - ./frontend/.env
     ports:
