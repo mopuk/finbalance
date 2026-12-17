@@ -4,7 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import type { AuthState, UserProfile } from "./types";
 
 const AUTH_EVENT_NAME = "finbalance:auth-change";
-const AUTH_API_PATH = process.env.NEXT_PUBLIC_AUTH_API_PATH + "/auth";
+const AUTH_API_PATH = `${process.env.NEXT_PUBLIC_API_PATH ?? "/api"}/auth`;
 
 const INITIAL_AUTH_STATE: AuthState = {
   isAuthenticated: false,

@@ -7,6 +7,7 @@ import {
   Bookmark,
   Calculator,
   ExternalLink,
+  LineChart,
   LogOut,
   Trash2,
   User,
@@ -115,6 +116,13 @@ export default function ProfileView() {
                   {logoutError}
                 </p>
               )}
+              <Link
+                href="/portfolio"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-sm font-medium text-[#0F172A] transition-colors hover:border-slate-400"
+              >
+                <LineChart className="h-4 w-4" aria-hidden="true" />
+                Открыть портфель
+              </Link>
               <button
                 type="button"
                 onClick={handleLogout}

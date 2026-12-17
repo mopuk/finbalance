@@ -1,96 +1,52 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, TrendingDown, TrendingUp } from "lucide-react";
 import { Line, LineChart } from "recharts";
+import {
+  getMarketOverview,
+  type MarketOverview as MarketOverviewData,
+} from "@/src/entities/market";
 
-type MarketInstrument = {
-  ticker: string;
-  company: string;
-  price: string;
-  change: number;
-  history: { value: number }[];
-};
-
-const INSTRUMENTS: MarketInstrument[] = [
-  {
-    ticker: "SBER",
-    company: "Сбербанк",
-    price: "284,51",
-    change: 0.86,
-    history: [
-      { value: 11 },
-      { value: 14 },
-      { value: 12 },
-      { value: 18 },
-      { value: 17 },
-      { value: 22 },
-      { value: 25 },
-    ],
-  },
-  {
-    ticker: "LKOH",
-    company: "ЛУКОЙЛ",
-    price: "6 842,00",
-    change: 1.42,
-    history: [
-      { value: 20 },
-      { value: 16 },
-      { value: 19 },
-      { value: 17 },
-      { value: 23 },
-      { value: 21 },
-      { value: 26 },
-    ],
-  },
-  {
-    ticker: "YDEX",
-    company: "Яндекс",
-    price: "4 218,50",
-    change: -0.37,
-    history: [
-      { value: 25 },
-      { value: 22 },
-      { value: 24 },
-      { value: 17 },
-      { value: 20 },
-      { value: 15 },
-      { value: 18 },
-    ],
-  },
-  {
-    ticker: "GAZP",
-    company: "Газпром",
-    price: "131,24",
-    change: -0.62,
-    history: [
-      { value: 24 },
-      { value: 20 },
-      { value: 23 },
-      { value: 17 },
-      { value: 19 },
-      { value: 14 },
-      { value: 12 },
-    ],
-  },
-  {
-    ticker: "SU26238RMFS4",
-    company: "ОФЗ-ПД 26238",
-    price: "684,30",
-    change: 0.12,
-    history: [
-      { value: 14 },
-      { value: 16 },
-      { value: 15 },
-      { value: 18 },
-      { value: 17 },
-      { value: 20 },
-      { value: 21 },
-    ],
-  },
-];
+const formatNumber = (value: number, digits = 2) =>
+  new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(value);
 
 export default function MarketOverview() {
+  const [data, setData] = useState<MarketOverviewData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    getMarketOverview()
+      .then((overview) => {
+        if (active) setData(overview);
+      })
+      .catch((caught) => {
+        if (active) {
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Не удалось загрузить котировки."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const indexValue = data?.market_values.CURRENTVALUE;
+  const indexChange = Number(data?.market_values.LASTCHANGEPRC ?? 0);
+  const isIndexPositive = data?.market_values.is_positive ?? indexChange >= 0;
+
   return (
     <aside className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -110,34 +66,59 @@ export default function MarketOverview() {
 
       <div className="mt-4 flex items-end gap-3 border-b border-[#E2E8F0] pb-4">
         <p className="font-text text-3xl font-bold tracking-tight text-[#0F172A]">
-          2 845.10 <span className="text-base font-medium text-slate-500">п.</span>
+          {loading ? "Загрузка..." : indexValue == null ? "—" : formatNumber(indexValue)}
+          {!loading && indexValue != null && (
+            <span className="text-base font-medium text-slate-500"> п.</span>
+          )}
         </p>
-        <span className="mb-1 inline-flex items-center gap-1 text-sm font-semibold text-[#16A34A]">
-          <TrendingUp className="h-4 w-4" aria-hidden="true" />
-          +1.24%
+        <span
+          className={`mb-1 inline-flex items-center gap-1 text-sm font-semibold ${
+            isIndexPositive ? "text-[#16A34A]" : "text-[#DC2626]"
+          }`}
+        >
+          {isIndexPositive ? (
+            <TrendingUp className="h-4 w-4" aria-hidden="true" />
+          ) : (
+            <TrendingDown className="h-4 w-4" aria-hidden="true" />
+          )}
+          {indexChange >= 0 ? "+" : ""}
+          {formatNumber(indexChange)}%
         </span>
       </div>
 
+      {error && (
+        <p role="alert" className="py-3 text-xs text-rose-600">
+          {error}
+        </p>
+      )}
+
       <ul className="divide-y divide-[#E2E8F0]">
-        {INSTRUMENTS.map((instrument) => {
-          const isPositive = instrument.change >= 0;
+        {(data?.shares ?? []).map((instrument) => {
+          const change = Number(instrument.change_percent ?? 0);
+          const price = instrument.current_price == null
+            ? "—"
+            : formatNumber(Number(instrument.current_price));
+          const isPositive = change >= 0;
           const changeColor = isPositive ? "#16A34A" : "#DC2626";
           const ChangeIcon = isPositive ? TrendingUp : TrendingDown;
+          const history = instrument.candles.map((candle) => ({
+            value: Number(candle.close),
+          }));
 
           return (
             <li
-              key={instrument.ticker}
+              key={instrument.secid}
               className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-3 py-3"
             >
               <div className="min-w-0">
                 <p className="truncate font-text text-xs font-bold text-[#0F172A]">
-                  {instrument.ticker}
+                  {instrument.secid}
                 </p>
                 <p className="truncate font-text text-[10px] text-slate-500">
-                  {instrument.company}
+                  {instrument.shortname}
                 </p>
               </div>
-              <LineChart width={56} height={26} data={instrument.history}>
+              <LineChart width={56} height={26} data={history}>
                 <Line
                   type="monotone"
                   dataKey="value"
@@ -149,7 +130,7 @@ export default function MarketOverview() {
               </LineChart>
               <div className="min-w-[78px] text-right">
                 <p className="font-text text-xs font-semibold text-[#0F172A]">
-                  {instrument.price} ₽
+                  {price} ₽
                 </p>
                 <p
                   className="inline-flex items-center justify-end gap-0.5 font-text text-[10px] font-semibold"
@@ -157,7 +138,7 @@ export default function MarketOverview() {
                 >
                   <ChangeIcon className="h-3 w-3" aria-hidden="true" />
                   {isPositive ? "+" : ""}
-                  {instrument.change.toFixed(2)}%
+                  {formatNumber(change)}%
                 </p>
               </div>
             </li>
@@ -166,7 +147,7 @@ export default function MarketOverview() {
       </ul>
 
       <Link
-        href="/calculator"
+        href="/portfolio"
         className="mt-1 inline-flex items-center gap-1.5 font-text text-xs font-semibold text-slate-600 transition-colors hover:text-[#16A34A]"
       >
         Открыть аналитику портфеля
