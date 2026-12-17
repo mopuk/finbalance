@@ -1,4 +1,4 @@
-from django.contrib.auth.models import User
+from django.conf import settings
 from django.db import models
 
 
@@ -29,7 +29,11 @@ class Transaction(models.Model):
     )
     quantity = models.PositiveIntegerField()
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="transaction")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="transaction",
+    )
     user_id: int
 
     created_at = models.DateField(auto_now_add=True)
@@ -37,7 +41,11 @@ class Transaction(models.Model):
 
     class Meta:
         ordering = ("-date", "-created_at")
-        indexes = (models.Index(fields=["user", "secid"]),)
+        indexes = (
+            models.Index(
+                fields=["user", "secid"], name="market_tran_user_id_6d8d45_idx"
+            ),
+        )
 
     @property
     def full_price(self):
@@ -67,4 +75,6 @@ class SecurityCandle(models.Model):
         )
 
         ordering = ("date",)
-        indexes = (models.Index(fields=["secid", "date"]),)
+        indexes = (
+            models.Index(fields=["secid", "date"], name="market_secu_secid_9e2f6d_idx"),
+        )
