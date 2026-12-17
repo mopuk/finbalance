@@ -5,7 +5,7 @@ export type NavItem = {
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Главная", href: "/" },
-  { label: "Аналитика", href: "/#modules" },
+  { label: "Аналитика", href: "/portfolio" },
   { label: "Калькулятор", href: "/calculator" },
 ];
 

@@ -44,7 +44,7 @@ export const HOME_MODULES: HomeModule[] = [
     title: "Аналитика и прогнозы",
     description:
       "Учёт биржевых транзакций, автоматическое получение котировок Мосбиржи (MOEX ISS), структура активов и предиктивное моделирование стоимости портфеля на 5–10 лет.",
-    link: "/calculator",
+    link: "/portfolio",
     linkText: "Открыть аналитическую панель",
     icon: "analytics",
   },
