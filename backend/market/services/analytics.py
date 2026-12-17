@@ -56,7 +56,7 @@ class PredictiveForecastResponse(TypedDict):
 
 
 def calculate_asset_metrics(
-    candles: Sequence[dict],
+    candles: Sequence[Mapping[str, Any]],
     risk_free_rate_percent: Decimal = Decimal("15.0"),
 ) -> AssetMetricsResponse:
     prices = [
@@ -334,7 +334,7 @@ def aggregate_portfolio_positions(
 
 def build_portfolio_synthetic_candles(
     positions: Sequence[PortfolioPosition],
-    candles_by_secid: Mapping[str, Sequence[dict]],
+    candles_by_secid: Mapping[str, Sequence[Mapping[str, Any]]],
     min_observations: int = 30,
 ) -> list[dict]:
     returns_by_secid: dict[str, dict[str, float]] = {}
@@ -402,7 +402,7 @@ def build_portfolio_synthetic_candles(
 def calculate_portfolio_forecast(
     transactions: Sequence[Mapping[str, Any]],
     current_prices: Mapping[str, Decimal],
-    candles_by_secid: Mapping[str, Sequence[dict]],
+    candles_by_secid: Mapping[str, Sequence[Mapping[str, Any]]],
     monthly_contribution: Decimal = Decimal("0.00"),
     annual_inflation_percent: Decimal = Decimal("7.5"),
     years: int = 10,

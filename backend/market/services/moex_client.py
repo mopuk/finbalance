@@ -175,7 +175,7 @@ async def get_marketdata() -> MarketData:
                     (date.today() - timedelta(days=14)).isoformat(),
                     24,
                 )
-                for security in POPULAR_SECURITIES["stock_shares"]
+                for security in POPULAR_SECURITIES["stock_shares"][:5]
             ]
         )
         shares_dict = {}
