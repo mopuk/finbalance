@@ -13,6 +13,7 @@ from .moex_client import get_moex_ssl_context
 
 
 async def get_or_sync_market_data() -> MarketData:
+    """Return cached market overview data, refreshing the cache on a miss."""
     market_data = await cache.aget("market_data")
 
     if market_data is not None:
@@ -24,6 +25,7 @@ async def get_or_sync_market_data() -> MarketData:
 
 
 async def get_market_overview() -> dict:
+    """Prepare index and recent popular-share values for the overview endpoint."""
     market_data = await get_or_sync_market_data()
     shares = []
     for security in POPULAR_SECURITIES["stock_shares"][:5]:
@@ -54,9 +56,11 @@ async def get_market_overview() -> dict:
 async def get_or_sync_candles(
     client: httpx.AsyncClient, secid: str, security_group: SecurityGroup, market: str
 ) -> list[Candle]:
+    """Sync a security's daily candles on weekdays and return stored history."""
     async def get_new_candles(
         client: httpx.AsyncClient, date_from: str
     ) -> list[SecurityCandle]:
+        """Fetch candles from MOEX and convert them to database model instances."""
         new_candles = [
             SecurityCandle(
                 secid=secid,
@@ -118,6 +122,7 @@ async def get_or_sync_candles(
 async def get_portfolio_market_data(
     transactions: Sequence[Mapping[str, object]],
 ) -> tuple[dict[str, Decimal], dict[str, list[Candle]]]:
+    """Fetch cached/synchronized histories and latest prices for portfolio assets."""
     securities = {}
     for transaction in transactions:
         secid = str(transaction["secid"])

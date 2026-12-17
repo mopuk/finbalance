@@ -3,6 +3,7 @@ from rest_framework.response import Response
 
 
 def set_auth_cookies(response: Response, access_token: str, refresh_token: str) -> None:
+    """Attach HTTP-only access and refresh cookies using JWT settings."""
     jwt_settings = settings.SIMPLE_JWT
     response.set_cookie(
         key=jwt_settings["AUTH_COOKIE_ACCESS"],
@@ -25,6 +26,7 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str) 
 
 
 def clear_auth_cookies(response: Response) -> None:
+    """Expire the authentication cookies at their configured paths."""
     jwt_settings = settings.SIMPLE_JWT
     response.delete_cookie(jwt_settings["AUTH_COOKIE_ACCESS"], path="/")
     response.delete_cookie(jwt_settings["AUTH_COOKIE_REFRESH"], path="/api/auth/refresh/")

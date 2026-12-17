@@ -73,11 +73,13 @@ class TransactionSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "created_at", "updated_at")
 
     def validate_quantity(self, value: int) -> int:
+        """Reject zero or negative transaction quantities."""
         if value <= 0:
             raise serializers.ValidationError("Quantity must be greater than zero.")
         return value
 
     def validate_price(self, value):
+        """Reject zero or negative transaction prices."""
         if value <= 0:
             raise serializers.ValidationError("Price must be greater than zero.")
         return value

@@ -49,9 +49,11 @@ class Transaction(models.Model):
 
     @property
     def full_price(self):
+        """Return the transaction's total value before fees."""
         return self.price * self.quantity
 
     def __str__(self):
+        """Describe the transaction by owner, operation, and security quantity."""
         return f"{self.user_id} | {self.operation_type} {self.secid} x {self.quantity}"
 
 

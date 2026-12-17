@@ -14,7 +14,7 @@ class UnitEconomicsResponse(TypedDict):
 def calculate_unit_profit(
     unit_costs: dict[str, Decimal], unit_price: Decimal, fixed_costs: Decimal
 ) -> UnitEconomicsResponse:
-    """Calculate the unit profit based on unit costs, unit price, fixed costs, bep and margin of safety"""
+    """Calculate unit profit, margin, and break-even units/revenue when defined."""
     total_variable_cost = sum(unit_costs.values(), Decimal("0.0"))
     unit_profit = unit_price - total_variable_cost
 

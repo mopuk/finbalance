@@ -93,10 +93,13 @@ SEARCH_TYPE_TO_GROUP = {
 
 
 class MarketOverviewView(APIView):
+    """Serve the public, cached MOEX index and popular-share overview."""
+
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
     def get(self, _request: Request) -> Response:
+        """Return overview data, or 503 when MOEX data cannot be loaded."""
         try:
             data = async_to_sync(get_market_overview)()
         except (httpx.HTTPError, ValueError):
@@ -109,10 +112,13 @@ class MarketOverviewView(APIView):
 
 
 class SecuritySearchView(APIView):
+    """Expose public MOEX security search for transaction entry forms."""
+
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
     def get(self, request: Request) -> Response:
+        """Validate search filters and return matching or popular securities."""
         query = SecuritySearchQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         values = cast(SecuritySearchQueryData, query.validated_data)
@@ -137,9 +143,12 @@ class SecuritySearchView(APIView):
 
 
 class TransactionListCreateView(APIView):
+    """List and create transactions belonging only to the authenticated user."""
+
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
+        """Return the user's transactions, optionally filtered by type or SECID."""
         query = TransactionListQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         query_values = cast(TransactionListQueryData, query.validated_data)
@@ -154,6 +163,7 @@ class TransactionListCreateView(APIView):
         return Response(TransactionSerializer(transactions, many=True).data)
 
     def post(self, request: Request) -> Response:
+        """Validate and create a transaction without allowing negative holdings."""
         serializer = TransactionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = cast(TransactionCreateData, serializer.validated_data)
@@ -171,9 +181,12 @@ class TransactionListCreateView(APIView):
 
 
 class TransactionDetailView(APIView):
+    """Provide user-scoped transaction deletion."""
+
     permission_classes = (IsAuthenticated,)
 
     def delete(self, request: Request, pk: int) -> Response:
+        """Delete a transaction unless doing so makes a later sale invalid."""
         try:
             delete_transaction_for_user(cast(AbstractBaseUser, request.user), pk)
         except ValueError as exc:
@@ -185,9 +198,12 @@ class TransactionDetailView(APIView):
 
 
 class PortfolioSummaryView(APIView):
+    """Build the authenticated user's current portfolio summary."""
+
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
+        """Return position totals using current MOEX prices when available."""
         query = PortfolioSummaryQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         query_values = cast(PortfolioSummaryQueryData, query.validated_data)
@@ -227,9 +243,12 @@ class PortfolioSummaryView(APIView):
 
 
 class PortfolioForecastView(APIView):
+    """Calculate historical risk metrics and a forecast for the user's portfolio."""
+
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
+        """Validate forecast inputs, fetch market history, and serialize results."""
         query = PortfolioForecastQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         values = cast(PortfolioForecastQueryData, query.validated_data)

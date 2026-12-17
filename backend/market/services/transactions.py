@@ -13,6 +13,7 @@ def validate_transaction_history(
     transactions: Sequence[Mapping[str, Any]],
     candidate: Mapping[str, Any] | None = None,
 ) -> None:
+    """Raise ValueError if dated buys and sells ever produce negative holdings."""
     ordered_transactions = list(transactions)
     if candidate is not None:
         next_id = (
@@ -49,6 +50,7 @@ def validate_transaction_history(
 def create_transaction_for_user(
     user: AbstractBaseUser, transaction_data: Mapping[str, Any]
 ) -> Transaction:
+    """Atomically validate and save a transaction for its owning user."""
     with transaction.atomic():
         existing = list(
             Transaction.objects.select_for_update()
@@ -60,6 +62,7 @@ def create_transaction_for_user(
 
 
 def delete_transaction_for_user(user: AbstractBaseUser, transaction_id: int) -> None:
+    """Delete a user's transaction only if the remaining history stays valid."""
     with transaction.atomic():
         instance = get_object_or_404(
             Transaction.objects.select_for_update().filter(user=user),

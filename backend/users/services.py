@@ -6,6 +6,7 @@ from .models import User
 
 
 async def get_user_by_id(user_id: int):
+    """Return a user by primary key, or None when no matching user exists."""
     try:
         user = await User.objects.aget(pk=user_id)
         return user
@@ -13,6 +14,7 @@ async def get_user_by_id(user_id: int):
         return None
     
 async def get_user_by_email(user_email: str):
+    """Return a user by email, or None when no matching user exists."""
     try:
         user = await User.objects.filter(email=user_email).afirst()
         return user
@@ -20,6 +22,7 @@ async def get_user_by_email(user_email: str):
         return None
     
 async def create_user(email: str, password: str):
+    """Create a password-hashed user, returning None for duplicate email."""
     existing_user = await get_user_by_email(email)
     if existing_user:
         return None
@@ -30,6 +33,7 @@ async def create_user(email: str, password: str):
             return None
     
 async def authenticate_user(email: str, password: str):
+    """Authenticate an active user by normalized email and password."""
     email = User.objects.normalize_email(email)
     user = await sync_to_async(authenticate)(email=email, password=password)
     if user is not None and isinstance(user, User) and user.is_active:

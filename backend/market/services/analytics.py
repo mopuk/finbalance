@@ -10,14 +10,17 @@ TRADING_DAYS_PER_YEAR = 252
 
 
 def _round_money(value: Decimal | float) -> Decimal:
+    """Round a monetary value to two decimal places using half-up rounding."""
     return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _round_percent(value: float) -> Decimal:
+    """Round a percentage or ratio result to two decimal places."""
     return Decimal(str(value)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def _percentile(sorted_values: list[float], q: float) -> float:
+    """Return a linearly interpolated percentile from an ascending sample."""
     if not sorted_values:
         return 0.0
     pos = (len(sorted_values) - 1) * q
@@ -59,6 +62,7 @@ def calculate_asset_metrics(
     candles: Sequence[Mapping[str, Any]],
     risk_free_rate_percent: Decimal = Decimal("15.0"),
 ) -> AssetMetricsResponse:
+    """Calculate CAGR, annualized volatility, Sharpe ratio, and max drawdown."""
     prices = [
         float(point["close"])
         for point in candles
@@ -108,6 +112,7 @@ def simulate_portfolio_forecast(
     simulations: int = 1000,
     seed: int = 42,
 ) -> PredictiveForecastResponse:
+    """Run seeded monthly return simulations and summarize yearly outcomes."""
     if years < 0:
         raise ValueError("Years cannot be negative")
     if simulations < 10:
@@ -220,6 +225,7 @@ def aggregate_portfolio_positions(
     transactions: Sequence[Mapping[str, Any]],
     current_prices: Mapping[str, Decimal],
 ) -> PortfolioSummaryResponse:
+    """Apply transactions in date order and value remaining positions."""
     ordered_tx = sorted(
         transactions,
         key=lambda tx: (tx["date"], tx.get("id", 0)),
@@ -337,6 +343,7 @@ def build_portfolio_synthetic_candles(
     candles_by_secid: Mapping[str, Sequence[Mapping[str, Any]]],
     min_observations: int = 30,
 ) -> list[dict]:
+    """Combine asset daily returns into a value-weighted portfolio price series."""
     returns_by_secid: dict[str, dict[str, float]] = {}
     weights_by_secid: dict[str, float] = {}
 
@@ -409,6 +416,7 @@ def calculate_portfolio_forecast(
     risk_free_rate_percent: Decimal = Decimal("15.0"),
     target_secid: str | None = None,
 ) -> PortfolioAnalyticsResponse:
+    """Build portfolio metrics and forecasts, optionally for one held asset."""
     portfolio = aggregate_portfolio_positions(transactions, current_prices)
     positions = portfolio["positions"]
     if not positions:

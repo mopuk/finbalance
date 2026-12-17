@@ -16,10 +16,13 @@ from .services import authenticate_user, create_user
 
 
 class RegisterView(APIView):
+    """Register a user and issue authentication cookies."""
+
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
     async def post(self, request: Request) -> Response:
+        """Validate registration data and return the new user's public profile."""
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -41,10 +44,13 @@ class RegisterView(APIView):
 
 
 class LoginView(APIView):
+    """Authenticate users with email and password."""
+
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
     async def post(self, request: Request) -> Response:
+        """Verify credentials and set access and refresh cookies on success."""
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -66,10 +72,13 @@ class LoginView(APIView):
 
 
 class RefreshView(APIView):
+    """Refresh access tokens using the HTTP-only refresh cookie."""
+
     authentication_classes = ()
     permission_classes = (AllowAny,)
 
     async def post(self, request: Request) -> Response:
+        """Rotate tokens when configured and clear cookies for invalid tokens."""
         cookie_name = settings.SIMPLE_JWT["AUTH_COOKIE_REFRESH"]
         raw_refresh = request.COOKIES.get(cookie_name)
         if not raw_refresh:
@@ -100,9 +109,12 @@ class RefreshView(APIView):
 
 
 class LogoutView(APIView):
+    """End the authenticated session and clear authentication cookies."""
+
     permission_classes = (IsAuthenticated,)
 
     async def post(self, request: Request) -> Response:
+        """Blacklist a supplied refresh token and expire the auth cookies."""
         cookie_name = settings.SIMPLE_JWT["AUTH_COOKIE_REFRESH"]
         raw_refresh = request.COOKIES.get(cookie_name)
         if raw_refresh:
@@ -117,7 +129,10 @@ class LogoutView(APIView):
 
 
 class MeView(APIView):
+    """Return the public profile for the authenticated user."""
+
     permission_classes = (IsAuthenticated,)
 
     def get(self, request: Request) -> Response:
+        """Serialize the current request user."""
         return Response(UserOutputSerializer(request.user).data, status=status.HTTP_200_OK)

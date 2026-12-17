@@ -13,7 +13,7 @@ class BudgetRemainingResponse(TypedDict):
 def calculate_remaining_money(
     initial_amount: Decimal, income: Decimal, expenses: dict[str, Decimal]
 ) -> BudgetRemainingResponse:
-    """Calculate the remaining money after expenses and the savings rate as a percentage of income"""
+    """Return total expenses, remaining cash, and income-based savings rate."""
     total_expenses = sum(expenses.values(), Decimal("0.0"))
     remaining_money = initial_amount + income - total_expenses
 

@@ -8,6 +8,7 @@ class UserManager(BaseUserManager["User"]):
     def _prepare_user(
         self, email: str, password: str | None = None, **extra_fields: Any
     ) -> "User":
+        """Normalize an email and prepare a user with a hashed password."""
         if not email:
             raise ValueError("The Email field must be set")
         normalized_email = self.normalize_email(email)
@@ -18,6 +19,7 @@ class UserManager(BaseUserManager["User"]):
     def create_user(
         self, email: str, password: str | None = None, **extra_fields: Any
     ) -> "User":
+        """Create and save a regular user."""
         user = self._prepare_user(email, password, **extra_fields)
         user.save(using=self._db)
         return user
@@ -25,6 +27,7 @@ class UserManager(BaseUserManager["User"]):
     async def acreate_user(
         self, email: str, password: str | None = None, **extra_fields: Any
     ) -> "User":
+        """Asynchronously create and save a regular user."""
         user = self._prepare_user(email, password, **extra_fields)
         await user.asave(using=self._db)
         return user
@@ -32,6 +35,7 @@ class UserManager(BaseUserManager["User"]):
     def create_superuser(
         self, email: str, password: str | None = None, **extra_fields: Any
     ) -> "User":
+        """Create a staff superuser, enforcing the required privilege flags."""
         extra_fields.setdefault("is_staff", True)
         extra_fields.setdefault("is_superuser", True)
         extra_fields.setdefault("is_active", True)
@@ -54,4 +58,5 @@ class User(AbstractUser):
     objects: UserManager = UserManager()  # type: ignore[assignment]
 
     def __str__(self) -> str:
+        """Use the account email as its human-readable identifier."""
         return self.email

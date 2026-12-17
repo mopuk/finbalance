@@ -28,6 +28,7 @@ def calculate_compound_interest(
     years: int,
     times_compounded: int = 12,
 ) -> CompoundInterestResponse:
+    """Project contributions, compound growth, and inflation-adjusted balances."""
     rate = annual_rate_percent / Decimal("100.0")
     inflation = annual_inflation_percent / Decimal("100.0")
     period_rate = rate / Decimal(times_compounded)

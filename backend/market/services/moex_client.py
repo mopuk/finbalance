@@ -22,6 +22,7 @@ SECURITY_GROUP_TO_MARKET: dict[SecurityGroup, str] = {
 
 
 def get_moex_ssl_context() -> ssl.SSLContext:
+    """Create a verified TLS context with system roots and the MOEX CA bundle."""
     context = ssl.create_default_context(cafile=certifi.where())
     context.load_verify_locations(cafile=str(settings.CERT_PATH))
     return context
@@ -33,6 +34,7 @@ async def query_securities(
     security_group: SecurityGroup,
     is_trading: bool = True,
 ) -> list[Security]:
+    """Search one MOEX security group and normalize the returned security rows."""
     response = await client.get(
         "https://iss.moex.com/iss/securities.json",
         params={
@@ -69,6 +71,7 @@ async def query_securities(
 async def get_securities(
     q: str | None, is_trading: bool = True, security_group: SecurityGroup | None = None
 ) -> dict[str, list[Security]]:
+    """Return popular securities for a blank query or search MOEX by group."""
     if not q or not q.strip():
         return POPULAR_SECURITIES
 
@@ -95,6 +98,7 @@ async def get_securities(
 
 
 async def get_market_index_values(client: httpx.AsyncClient) -> MarketValues:
+    """Read IMOEX's current and previous values from the MOEX ISS API."""
     marketdata_response = await client.get(
         "https://iss.moex.com/iss/engines/stock/markets/index/securities/IMOEX.json",
         params={"iss.meta": "off"},
@@ -132,7 +136,7 @@ async def get_share_candles(
     interval: int,
     till: str | None = None,
 ) -> tuple[str, list[Candle]]:
-
+    """Fetch paginated daily closing-price candles for one MOEX security."""
     if not till:
         till = date.today().isoformat()
 
@@ -174,6 +178,7 @@ async def get_share_candles(
 
 
 async def get_marketdata() -> MarketData:
+    """Fetch the IMOEX snapshot and recent candles for popular shares."""
     async with httpx.AsyncClient(
         verify=get_moex_ssl_context(), timeout=10
     ) as client:

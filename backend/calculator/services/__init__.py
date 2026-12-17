@@ -2,6 +2,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 
 def _round_money(value: Decimal) -> Decimal:
+    """Round currency values to cents using conventional half-up rounding."""
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
